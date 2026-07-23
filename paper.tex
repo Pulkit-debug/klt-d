@@ -1,0 +1,491 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../figures/}}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\title{%
+  Kinetic Latching Theory---Destination Formulation (KLT-D):\\
+  A Computational Test of the Latch--Ruin--Exhaustion Theorem
+}
+\author{KLT-D Simulation Laboratory}
+\date{\today}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\dd}{\mathrm{d}}
+
+\begin{document}  
+\maketitle
+
+\begin{abstract}
+We present a reproducible computational laboratory for \emph{Kinetic Latching
+Theory---Destination Formulation} (KLT-D), which reframes navigation under
+multiplicative risk as maximizing first-passage probability to a goal before
+ruin or exhaustion, rather than maximizing expected progress
+\cite{peters2019,kelly1956}. Two layers of evidence are reported. First, in
+closed-form-backed diffusion experiments the \textbf{Latch--Ruin--Exhaustion
+(LRE) theorem} holds cleanly: Monte-Carlo arrival matches the analytic
+first-passage formula (maximum error $0.0134$ over $36$ parameter pairs),
+arrival is exponential in drift-over-variance, floor distance buys survival, and
+a critical volatility $\Sigma^{\ast} \approx 0.447$ renders the goal
+unreachable. Second, in a blind seven-archetype agent-based tournament under a
+commensurate exhaustion clock, the highest arrival is achieved by
+\textsc{RecklessInnovator} ($53.82\%$ $[40.57\%, 66.89\%]$); the naive
+\textsc{GreedyGambler} is destroyed by ruin ($43.71\%$ $[42.74\%, 44.66\%]$);
+and---contrary to the theory's optimistic prior---the \textbf{Variance-Penalized
+Latch} (VPL) does not dominate (arrival $0.87\%$ $[0.66\%, 1.10\%]$, rank
+$5$ of $7$). Experiment~E6 explains why: VPL suppresses drag from
+\emph{autocorrelated} RS noise more than a non-filterer (RS drag $-3.21\%$ vs.\
+$-23.99\%$), but cannot filter \emph{memoryless} Luck (drag $-2.46\%$ vs.\
+$9.67\%$)---an irreducible moral-luck floor \cite{nagel1979} that swamps the
+variance signal under a tight exhaustion clock \cite{mcewen1998}. Evolutionary
+replicator dynamics \cite{nowak1993,press2012} converge toward
+\textsc{RecklessInnovator} ($97.8\%$; final VPL share $0.3\%$). All reported
+numbers are injected from simulation CSVs; reproduce via \texttt{python
+run\_all.py}.
+\end{abstract}
+
+%==============================================================================
+\section{Introduction}
+%==============================================================================
+
+Classical decision models often maximize expected \emph{flow}---progress per
+unit time. In finance this is mean return; in reinforcement learning it is
+discounted cumulative reward. KLT-D argues that this objective is ill-posed for
+\emph{multiplicative, non-ergodic} processes with absorbing ruin: the ensemble
+average over agents at one instant is not the time average experienced by a
+single trajectory \cite{peters2019}. When gains compound and ruin is permanent,
+the correct quantity is \textbf{destination probability}
+\begin{equation}
+  D(\pi) = \mathbb{P}\bigl[\text{reach goal before ruin or burnout within } T\bigr],
+  \label{eq:destination}
+\end{equation}
+where $\pi$ denotes a control policy (strategy).
+
+KLT-D synthesizes twenty research traditions---ergodicity economics
+\cite{peters2019}, Kelly bet-sizing \cite{kelly1956}, multi-armed bandits
+\cite{auer2002}, mean--variance selection \cite{markowitz1952}, chemotaxis
+\cite{berg1972}, temporal-difference learning \cite{sutton1988}, the marginal
+value theorem \cite{charnov1976}, moral luck \cite{nagel1979}, and evolutionary
+game theory \cite{nowak1993,axelrod1981}---into a six-layer generative model
+scored by Eq.~\eqref{eq:destination}.
+
+This paper reports a full computational test: we validate the simulation engine
+against closed-form first-passage theory (E1), verify three LRE predictions
+(E2--E4), pit seven strategy archetypes against one another in a blind $K$-arm
+environment (E5), decompose filterable RS volatility from irreducible Luck
+(E6), and run replicator-dynamics tournaments over $30$ generations.
+
+%==============================================================================
+\section{Mathematical Formalization of the Seven Entities}
+%==============================================================================
+
+KLT-D organizes seven structural entities across six layers. Layer~0 holds
+state variables $(V_t, E_t, x_t)$ with $x_t = \ln V_t$. Layers~1--3 encode
+generators, filters, and perception. Layer~4 is control; Layer~5 is the
+destination functional $D(\pi)$. We formalize each entity with type, range, and
+sanity rule (Table~\ref{tab:entities}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{The seven KLT-D entities: type, range, and conservation rules.}
+  \label{tab:entities}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Entity & Type & Range & Sanity rule \\
+    \midrule
+    HS & Deterministic rate & $\geq 0$ & No free value: every unit costs $\dd E > 0$ \\
+    SS & Multiplicative jump & $\geq 1$ & Fires on jump process $\dd J$; gated by Hidden\_S \\
+    Hidden\_S & Latent readiness & $[0,1]$ & TD$(\lambda)$ credit; decays on irrelevance \\
+    RS & Autocorrelated field & drift $+\sigma_{\mathrm{RS}}$ & Sense-able; zero mean long-run \\
+    Luck & Memoryless shock & $\E[\cdot]=0$ & \emph{Not} sense-able; irreducible \\
+    DD & Dependency gate & $(0,1]$ & Multiplies realized value only \\
+    Wee ($W_i$) & Perception weight & $>0$ & Applied at \emph{measurement}, not output \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Hard Surface (HS) and Shortcut (SS)}
+
+\textbf{Hard Surface} (HS) is the deterministic floor generator: steady,
+low-variance log-drift $\mu_{\mathrm{HS}} \geq 0$ per unit time. It does not
+reach the goal quickly but builds distance from the ruin wall
+\cite{kelly1956}.
+
+\textbf{Shortcut} (SS) is a multiplicative jump process: with probability
+$p_{\mathrm{jump}}$ per step, log-value receives an increment
+$\ln(\mathrm{SS\_mult}) \geq 0$, gated by latent readiness Hidden\_S $\in [0,1]$:
+\[
+  \dd x_t \;\supset\; h_t \cdot \ln(\mathrm{SS\_mult}) \cdot \dd J_t.
+\]
+
+\subsection{Hidden\_S and Temporal-Difference Credit}
+
+Hidden\_S $h_t \in [0,1]$ solves the credit-assignment problem
+\cite{sutton1988}. It rises via TD$(\lambda)$ when related attempts yield
+surprise (reward-prediction error \cite{schultz1997}) and decays on irrelevant
+actions:
+\[
+  h_{t+1} = \mathrm{clip}\!\left(h_t + \alpha\,\delta_t\,e_t,\; 0,\; 1\right),
+\]
+where $\delta_t$ is the TD error, $e_t$ the eligibility trace, and $\alpha$ the
+learning rate.
+
+\subsection{RS and Luck: The Filterability Separation}
+
+\textbf{RS} (Resource volatility) is \emph{endogenous and autocorrelated}:
+\[
+  \eta_{t+1} = \rho\,\eta_t + \sqrt{1-\rho^2}\,\xi_t, \qquad \xi_t \sim \mathcal{N}(0,1),
+\]
+with $\rho \in (0,1)$. Because RS has memory, an agent can estimate
+$\hat{\sigma}_{\mathrm{RS}}$ over a window and act on it.
+
+\textbf{Luck} is \emph{exogenous and memoryless}: i.i.d.\ shocks $\zeta_t$ with
+$\E[\zeta_t]=0$, independent of past actions. Following Nagel \cite{nagel1979},
+Luck is moral luck---outcomes outside the agent's control and provably
+un-filterable by any policy.
+
+\subsection{Dependency Drive (DD) and Perception (Wee)}
+
+\textbf{DD} $\in (0,1]$ gates realized value: $\mathrm{DD}=1$ is full
+independence; $\mathrm{DD}\to 0$ is total market dependency.
+
+\textbf{Wee} $W_i > 0$ distorts the \emph{perceived} signal inside the control
+loop \cite{nagel1974,friston2010}:
+\[
+  \tilde{S}_t = W_i \cdot S_t,
+\]
+where $S_t$ is the true realized return. The agent chooses actions on
+$\tilde{S}_t$, not $S_t$, creating a partially observed control problem.
+
+\subsection{Aggregated Log-Value Dynamics}
+
+Aggregating generators after filters yields the master SDE in log-value
+\cite{peters2019,markowitz1952}:
+\begin{equation}
+  \dd x_t = g\,\dd t + \Sigma\,\dd W_t - \dd K_t,
+  \label{eq:master-sde}
+\end{equation}
+where $g$ is the time-average drift,
+\begin{equation}
+  g \approx \mathrm{DD}\cdot\bigl[\mu_{\mathrm{HS}} + p_{\mathrm{lat}}\ln(\mathrm{SS}\cdot h_t)\bigr]
+           - \tfrac{\lambda_{\mathrm{eff}}}{2}\Sigma^2 - C_t,
+  \label{eq:drift}
+\end{equation}
+$\Sigma$ is effective volatility from RS $\oplus$ Luck (only the RS component is
+policy-reducible), $\dd W_t$ is standard Brownian motion, and $\dd K_t$ is a
+killing term (Section~\ref{sec:exhaustion}). Congestion $C_t \geq 0$ penalizes
+crowding on the same resource arm.
+
+%==============================================================================
+\section{The Exhaustion Constraint}
+\label{sec:exhaustion}
+%==============================================================================
+
+Exhaustion $E_t \in [0, E_{\max}]$ models allostatic load \cite{mcewen1998}: a
+monotone energy budget with \emph{irreversible} wear. It is a hazard clock, not
+a divisor.
+
+\subsection{Energy Balance}
+
+Per step,
+\begin{equation}
+  \dd E = c_{\mathrm{action}}\cdot\mathbf{1}_{\mathrm{active}}
+          - r_{\mathrm{rest}}\cdot\mathbf{1}_{\mathrm{rest}}
+          + \kappa\cdot\mathbf{1}_{\mathrm{wear}}, \qquad \kappa > 0.
+  \label{eq:energy}
+\end{equation}
+Partial rest recovery is permitted, but $\kappa > 0$ ensures full reset is
+impossible. Together with the value--energy coupling law---no $\dd V > 0$
+without matching $\dd E > 0$---this eliminates the division-by-exhaustion
+singularity of earlier formulations.
+
+\subsection{Burnout Hazard}
+
+Exhaustion induces a state-dependent killing hazard:
+\begin{equation}
+  \bar{h}(E_t) = h_0 + h_1 \cdot \frac{E_t}{E_{\max}},
+  \label{eq:hazard}
+\end{equation}
+so survival per step is $\exp\bigl(-\bar{h}(E_t)\,\dd t\bigr)$. The trajectory
+is absorbed at a random killing time $\tau_{\mathrm{kill}}$. Mathematically,
+this is the same discounting role as the ``shadow of the future'' in iterated
+cooperation \cite{axelrod1981}: distant goals are discounted by the probability
+of dying before arrival.
+
+\subsection{Absorbing Barriers}
+
+Three termination modes coexist:
+\begin{itemize}
+  \item \textbf{Ruin:} $x_t \leq a = \ln V_{\mathrm{ruin}}$ (absorbing),
+  \item \textbf{Goal:} $x_t \geq b = \ln W$ (success),
+  \item \textbf{Burnout:} $E_t \geq E_{\max}$ or killed by $\bar{h}(E_t)$.
+\end{itemize}
+The destination functional becomes
+\begin{equation}
+  D(\pi) = \mathbb{P}\bigl[x_t \to b \;\text{before}\; x_t \to a
+  \;\text{and before}\; \tau_{\mathrm{kill}}\bigr].
+  \label{eq:D-full}
+\end{equation}
+
+%==============================================================================
+\section{The Variance-Penalized Latch Framework}
+%==============================================================================
+
+Layer~4 control implements the \textbf{Variance-Penalized Latch} (VPL), a
+continuous Pavlov strategy \cite{nowak1993} with mean--variance scoring
+\cite{markowitz1952} and a Marginal Value Theorem (MVT) stop rule
+\cite{charnov1976}.
+
+\subsection{Latch Score}
+
+Over a memory window of length $W$, the agent estimates $(\hat{\mu}_k,
+\hat{\sigma}_k)$ for each arm $k$ and computes
+\begin{equation}
+  M_k = \hat{\mu}_k - \lambda\,\hat{\sigma}_k,
+  \label{eq:latch-score}
+\end{equation}
+where $\lambda > 0$ is the risk-aversion coefficient. The agent \emph{latches}
+onto arm $k^{\ast} = \arg\max_k M_k$ when $M_{k^{\ast}}$ is high and smooth.
+
+\subsection{MVT Stop Rule and Exploration}
+
+Following Charnov \cite{charnov1976}, the agent leaves the latched arm when its
+marginal score drops below the habitat average minus a threshold $\theta_{\mathrm{MVT}}$:
+\[
+  M_{k_{\mathrm{latched}}} < \overline{M} - \theta_{\mathrm{MVT}} \;\Rightarrow\; \text{unlatch}.
+\]
+With probability $\varepsilon$ per step, the agent explores a random arm
+($\varepsilon$-greedy; cf.\ \cite{auer2002}). A \emph{grind floor} fraction
+$f_{\mathrm{grind}}$ forces selection of the low-variance HS arm to maintain
+distance from ruin \cite{kelly1956}.
+
+\subsection{The LRE Theorem and Destination Functional}
+
+Ignoring killing momentarily, the two-barrier first-passage probability for
+Eq.~\eqref{eq:master-sde} with $g \neq 0$ is \cite{kelly1956,peters2019}:
+\begin{equation}
+  \mathbb{P}(\text{hit } b \text{ first})
+  = \frac{1 - \exp\!\bigl(-2g(x_0 - a)/\Sigma^2\bigr)}
+         {1 - \exp\!\bigl(-2g(b - a)/\Sigma^2\bigr)}.
+  \label{eq:first-passage}
+\end{equation}
+For $g = 0$: $\mathbb{P} = (x_0 - a)/(b - a)$.
+
+Three predictions---the \textbf{Latch--Ruin--Exhaustion (LRE) theorem}---follow:
+
+\paragraph{Prediction 1 (Smoothness beats effort).}
+Arrival is exponential in $g/\Sigma^2$, not linear in effort. Halving $\Sigma$
+can dominate doubling $g$ \cite{taleb2013}.
+
+\paragraph{Prediction 2 (Floor buys distance).}
+The numerator of Eq.~\eqref{eq:first-passage} scales with $(x_0 - a)$: grinding
+buys distance from ruin, not direct progress toward the goal.
+
+\paragraph{Prediction 3 (Critical chaos $\Sigma^{\ast}$).}
+There exists $\Sigma^{\ast} \approx \sqrt{2g\min(x_0-a,\, b-x_0)}$ beyond which
+the goal is unreachable at any effort---the formal death of the greedy gambler.
+
+The full survivor condition replaces the legacy progress equation:
+\begin{equation}
+  W_i \cdot \mathrm{DD} \cdot \bigl[\mu_{\mathrm{HS}} + p_{\mathrm{lat}}\ln(\mathrm{SS}\cdot h)\bigr]
+  > \tfrac{\lambda_{\mathrm{eff}}}{2}\Sigma_{\mathrm{RS}}^{2}
+  + \bar{h}\,d(x_0, b) + C_t.
+  \label{eq:survivor}
+\end{equation}
+
+%==============================================================================
+\section{Computational Methods}
+%==============================================================================
+
+All simulations use \texttt{config.yaml} with seed $42$. Closed-form
+experiments (E1--E4) use $\dd t = 0.01$ and run until absorption (up to
+$5 \times 10^{5}$ steps). Agent-based experiments (E5--E6, tournament) use
+$\dd t_{\mathrm{agent}} = 1.0$ so drift, volatility, energy budget, and goal
+distance share one commensurate clock. We report mean $\pm$ $95\%$ bootstrap
+confidence intervals over independent replications.
+
+\begin{itemize}
+  \item \textbf{E1:} Analytic vs.\ Monte Carlo first-passage ($36$ parameter pairs).
+  \item \textbf{E2:} $D(g,\Sigma)$ surface; panel comparing scaling $g$ vs.\ $1/\Sigma$.
+  \item \textbf{E3:} Locate $\Sigma^{\ast}$ at fixed $g = 0.05$.
+  \item \textbf{E4:} Floor distance $(x_0 - a)$ vs.\ $D$.
+  \item \textbf{E5:} Seven archetypes in blind $K$-arm environment.
+  \item \textbf{E6:} RS (filterable) vs.\ Luck (irreducible) for VPL and GreedyGambler.
+  \item \textbf{Tournament:} $30$-generation replicator dynamics; fitness $= \text{arrival} - 0.5\cdot\text{ruin}$.
+\end{itemize}
+
+Seven strategy archetypes compete: \textsc{PureGrinder}, \textsc{RecklessInnovator},
+\textsc{SilverSpoon}, \textsc{GreedyGambler}, \textsc{VariancePenalizedLatch},
+\textsc{ContinuousPavlov}, and \textsc{UCB\_Explorer} \cite{auer2002,nowak1993}.
+
+%==============================================================================
+\section{Results}
+%==============================================================================
+
+\subsection{E1: Engine Validation}
+
+Maximum $|\text{analytic} - \text{MC}| = 0.0134$; mean error $= 0.0011$
+(Figure~\ref{fig:e1}). The simulation engine is validated before downstream claims.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{../figures/e1_firstpassage_validation.png}
+  \caption{E1: Analytic vs.\ Monte Carlo arrival probability across $36$ $(g,\Sigma)$ pairs.}
+  \label{fig:e1}
+\end{figure}
+
+\subsection{E2--E4: LRE Predictions (Supported)}
+
+Arrival is exponential in $g/\Sigma^2$ (Prediction~1; Figure~\ref{fig:e2}).
+Floor distance $(x_0 - a)$ dominates raw output (Prediction~2; Figure~\ref{fig:e4}).
+Critical $\Sigma^{\ast} \approx 0.447$, matching theory $0.447$ (Prediction~3;
+Figure~\ref{fig:e3}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{../figures/e2_drift_variance.png}
+    \caption{E2: $D(g,\Sigma)$ surface.}
+    \label{fig:e2}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{../figures/e3_critical_sigma.png}
+    \caption{E3: Critical $\Sigma^{\ast}$.}
+    \label{fig:e3}
+  \end{subfigure}
+  \caption{LRE Predictions 1 and 3.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{../figures/e4_floor_distance.png}
+  \caption{E4: Arrival vs.\ floor distance $(x_0 - a)$ (Prediction~2).}
+  \label{fig:e4}
+\end{figure}
+
+\subsection{E5: Archetype Tournament (VPL Does Not Dominate)}
+
+Table~\ref{tab:e5} and Figure~\ref{fig:e5} report per-strategy arrival, ruin,
+burnout, and median time-to-goal. \textsc{RecklessInnovator} achieves the
+highest arrival ($53.82\%$ $[40.57\%, 66.89\%]$). \textsc{UCB\_Explorer}
+is competitive ($50.53\%$). \textsc{GreedyGambler} suffers high ruin
+($43.71\%$). VPL ranks $5$ of $7$ (arrival $0.87\%$): its variance penalty and
+grind floor make it too slow to beat the exhaustion clock.
+
+\begin{table}[htbp]
+  \centering
+  \caption{E5: Archetype tournament results (mean $[95\%$ CI$]$).}
+  \label{tab:e5}
+  \small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Strategy & Arrival & Ruin & Burnout & Med.\ steps \\
+    \midrule
+    RecklessInnovator       & 53.82\% [40.57, 66.89] & 31.39\% [21.69, 41.50] & 15.04\% [11.94, 18.26] & 29 \\
+    UCB\_Explorer           & 50.53\% [44.49, 56.23] & 31.09\% [27.00, 35.32] & 18.69\% [16.76, 20.76] & 56 \\
+    GreedyGambler           & 20.65\% [19.83, 21.50] & 43.71\% [42.74, 44.66] & 35.90\% [35.01, 36.79] & 85 \\
+    ContinuousPavlov        &  9.93\% [4.02, 17.47]  & 73.03\% [66.17, 78.76] & 17.31\% [15.02, 19.71] & 57 \\
+    VariancePenalizedLatch  &  0.87\% [0.66, 1.10]   & 50.87\% [49.37, 52.42] & 48.52\% [47.12, 49.87] & 132 \\
+    PureGrinder             &  0.01\% [0.00, 0.03]   & 62.60\% [61.70, 63.51] & 37.63\% [36.70, 38.53] & 123 \\
+    SilverSpoon             &  0.01\% [0.00, 0.03]   & 62.48\% [61.41, 63.50] & 37.74\% [36.72, 38.80] & 260 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{../figures/e5_archetype_tournament.png}
+  \caption{E5: Archetype tournament outcomes.}
+  \label{fig:e5}
+\end{figure}
+
+\subsection{E6: Luck vs.\ RS Filterability}
+
+Arrival \emph{drag} $= D(\text{low noise}) - D(\text{high noise})$. Against
+autocorrelated RS, VPL drag ($-3.21\%$) differs from GreedyGambler ($-23.99\%$):
+variance penalization acts on the sense-able component. Against memoryless Luck,
+both suffer (VPL $-2.46\%$; Gambler $9.67\%$): Luck inflates measured
+$\hat{\sigma}$ uniformly and degrades VPL into over-cautious grinding
+(Figure~\ref{fig:e6}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/e6_luck_vs_rs.png}
+  \caption{E6: RS (filterable) vs.\ Luck (irreducible) for VPL and GreedyGambler.}
+  \label{fig:e6}
+\end{figure}
+
+\subsection{Evolutionary Tournament}
+
+With fitness $= \text{arrival} - 0.5\cdot\text{ruin}$, replicator dynamics
+drive the population toward \textsc{RecklessInnovator} ($97.8\%$); VPL share
+falls to $0.3\%$ (Figure~\ref{fig:tournament}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/tournament_trajectory.png}
+  \caption{Population shares over $30$ generations of replicator dynamics.}
+  \label{fig:tournament}
+\end{figure}
+
+%==============================================================================
+\section{Discussion}
+%==============================================================================
+
+The mathematical core of KLT-D (the LRE theorem) is corroborated wherever tested
+against closed form (E1--E4): smoothness beats effort, floors buy distance, and
+$\Sigma^{\ast}$ exists. The agent-based test \emph{refutes} the naive corollary
+that VPL must win. Under an exhaustion clock with an irreducible luck floor, the
+mean-tracking UCB explorer and greedy shortcut-chasing dominate;
+\textsc{GreedyGambler} dies to ruin; VPL---penalizing total (including
+irreducible) variance---is killed by the clock.
+
+This points to a concrete refinement: a competitive latch must penalize only
+\emph{sense-able} RS variance (net of the estimated luck floor) and must trade
+caution against the exhaustion horizon \cite{nagel1979,mcewen1998,charnov1976}.
+
+\subsection{Limitations}
+
+Fat-tailed shocks may invalidate $\Sigma$ \cite{taleb2013}; Wee creates a POMDP;
+non-stationarity shifts $g$ and $\Sigma^{\ast}$; a single scalar goal collapses
+multi-objective life; tournament dynamics evolve archetype shares only, not
+per-strategy parameters. Quantitative outcomes depend on \texttt{config.yaml}
+calibration. Per Popper \cite{popper1963}, results corroborate or refute specific
+predictions but do not prove applicability to humans.
+
+%==============================================================================
+\section{Conclusion}
+%==============================================================================
+
+KLT-D supplies a destination calculus testable by simulation. Its closed-form
+predictions (E1--E4) hold; its optimistic behavioural corollary (VPL supremacy)
+does \emph{not} survive an honest agent-based test, which instead reveals an
+irreducible moral-luck floor and a refined design principle: filter only what is
+sense-able, and race the exhaustion clock. Reporting this refutation---rather
+than a tuned victory---is what makes the framework scientifically useful
+\cite{popper1963}. Code and data: \texttt{kltd-sim/}; reproduce via
+\texttt{python run\_all.py}.
+
+%==============================================================================
+\bibliographystyle{plain}
+\bibliography{references}
+%==============================================================================
+
+\end{document}

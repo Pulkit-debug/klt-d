@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "When Caution Kills: Computational Tests of Kinetic Latching Theory (KLT-D)"
+message: "If you use this software or framework, please cite it as below."
+type: software
+authors:
+  - family-names: "Verma"
+    given-names: "Pulkit"
+    orcid: "https://orcid.org/0009-0004-1485-8638"
+doi: "10.5281/zenodo.21515405"
+date-released: "2026-07-23"
+url: "https://zenodo.org/records/21515405"
+repository-code: "https://github.com/Pulkit-debug/kltd-sim"
+license: "CC-BY-4.0"
+keywords:
+  - "Kinetic Latching Theory"
+  - "KLT-D"
+  - "Ergodicity Economics"
+  - "First-Passage Probability"
+  - "Multiplicative Risk"
+  - "Agent-Based Modeling"
+  - "Multi-Armed Bandits"

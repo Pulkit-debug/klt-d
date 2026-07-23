@@ -1,0 +1,91 @@
+\begin{thebibliography}{10}
+
+\bibitem{auer2002}
+Peter Auer, Nicolo Cesa-Bianchi, and Paul Fischer.
+\newblock Finite-time analysis of the multiarmed bandit problem.
+\newblock {\em Machine Learning}, 47:235--256, 2002.
+
+\bibitem{axelrod1981}
+Robert Axelrod and William~D. Hamilton.
+\newblock The evolution of cooperation.
+\newblock {\em Science}, 211(4489):1390--1396, 1981.
+
+\bibitem{berg1972}
+Howard~C. Berg and David~A. Brown.
+\newblock Chemotaxis in escherichia coli analysed by three-dimensional
+  tracking.
+\newblock {\em Nature}, 239:500--504, 1972.
+
+\bibitem{charnov1976}
+Eric~L. Charnov.
+\newblock Optimal foraging, the marginal value theorem.
+\newblock {\em Theoretical Population Biology}, 9:129--136, 1976.
+
+\bibitem{friston2010}
+Karl Friston.
+\newblock The free-energy principle: a unified brain theory?
+\newblock {\em Nature Reviews Neuroscience}, 11:127--138, 2010.
+
+\bibitem{kelly1956}
+J.~L. Kelly.
+\newblock A new interpretation of information rate.
+\newblock {\em Bell System Technical Journal}, 35:917--926, 1956.
+
+\bibitem{markowitz1952}
+Harry Markowitz.
+\newblock Portfolio selection.
+\newblock {\em Journal of Finance}, 7(1):77--91, 1952.
+
+\bibitem{mcewen1998}
+Bruce~S. McEwen.
+\newblock Stress, adaptation, and disease: Allostasis and allostatic load.
+\newblock {\em Annals of the New York Academy of Sciences}, 840:33--44, 1998.
+
+\bibitem{nagel1974}
+Thomas Nagel.
+\newblock What is it like to be a bat?
+\newblock {\em The Philosophical Review}, 83(4):435--450, 1974.
+
+\bibitem{nagel1979}
+Thomas Nagel.
+\newblock Moral luck.
+\newblock In {\em Mortal Questions}. Cambridge University Press, 1979.
+
+\bibitem{nowak1993}
+Martin Nowak and Karl Sigmund.
+\newblock A strategy of win-stay, lose-shift that outperforms tit-for-tat in
+  the prisoner's dilemma game.
+\newblock {\em Nature}, 364:56--58, 1993.
+
+\bibitem{peters2019}
+Ole Peters.
+\newblock The ergodicity problem in economics.
+\newblock {\em Nature Physics}, 15:1216--1221, 2019.
+
+\bibitem{popper1963}
+Karl Popper.
+\newblock Science: Conjectures and refutations.
+\newblock In {\em Conjectures and Refutations}. Routledge, 1963.
+
+\bibitem{press2012}
+William~H. Press and Freeman~J. Dyson.
+\newblock Iterated prisoner's dilemma contains strategies that dominate any
+  evolutionary opponent.
+\newblock {\em PNAS}, 109(26):10409--10413, 2012.
+
+\bibitem{schultz1997}
+Wolfram Schultz, Peter Dayan, and P.~Read Montague.
+\newblock A neural substrate of prediction and reward.
+\newblock {\em Science}, 275:1593--1599, 1997.
+
+\bibitem{sutton1988}
+Richard~S. Sutton.
+\newblock Learning to predict by the methods of temporal differences.
+\newblock {\em Machine Learning}, 3:9--44, 1988.
+
+\bibitem{taleb2013}
+Nassim~Nicholas Taleb and Raphael Douady.
+\newblock Mathematical definition, mapping, and detection of (anti)fragility.
+\newblock {\em Quantitative Finance}, 13(11):1677--1689, 2013.
+
+\end{thebibliography}
