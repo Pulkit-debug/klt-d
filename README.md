@@ -10,7 +10,7 @@ Official repository for the research paper: **"When Caution Kills: Computational
 
 ## 📌 Abstract
 
-We present a reproducible computational laboratory for **Kinetic Latching Theory — Destination Formulation (KLT-D)**, which reframes navigation under multiplicative risk as maximizing first-passage probability to a goal before ruin or exhaustion, rather than maximizing expected progress. 
+I present a reproducible computational laboratory for **Kinetic Latching Theory — Destination Formulation (KLT-D)**, which reframes navigation under multiplicative risk as maximizing first-passage probability to a goal before ruin or exhaustion, rather than maximizing expected progress. 
 
 Two layers of evidence are reported:
 1. **Closed-form-backed diffusion experiments:** The Latch–Ruin–Exhaustion (LRE) theorem holds cleanly (Monte Carlo arrival matches analytic first-passage formula with max error 0.0134 over 36 parameter pairs; arrival is exponential in drift-over-variance; floor distance buys survival; critical volatility $\Sigma^* \approx 0.447$ renders goal unreachable).
